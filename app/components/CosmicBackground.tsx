@@ -3,58 +3,30 @@
 import { useEffect, useState, ReactNode } from "react";
 import { motion } from "framer-motion";
 
-type MousePosition = {
-  x: number;
-  y: number;
-};
-
-type TrailPoint = {
-  x: number;
-  y: number;
-  id: number;
-};
-
 interface CosmicBackgroundProps {
-  children?: ReactNode; // optional
+  children?: ReactNode;
 }
 
 export default function CosmicBackground({ children }: CosmicBackgroundProps) {
-  const [mousePos, setMousePos] = useState<MousePosition>({ x: 0, y: 0 });
-  const [trail, setTrail] = useState<TrailPoint[]>([]);
-  const [isMoving, setIsMoving] = useState(false);
+  const [dimensions, setDimensions] = useState({ width: 1920, height: 1080 });
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    // Set dimensions on mount to avoid hydration mismatch
+    setDimensions({
+      width: window.innerWidth,
+      height: window.innerHeight,
+    });
 
-    let timeout: NodeJS.Timeout;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      setMousePos({ x: e.clientX, y: e.clientY });
-
-      const newPoint: TrailPoint = {
-        x: e.clientX,
-        y: e.clientY,
-        id: Date.now() + Math.random(),
-      };
-
-      setTrail((prev) => [...prev.slice(-20), newPoint]);
-      setIsMoving(true);
-
-      clearTimeout(timeout);
-      timeout = setTimeout(() => setIsMoving(false), 700);
+    const handleResize = () => {
+      setDimensions({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
     };
 
-    window.addEventListener("mousemove", handleMouseMove);
-
-    return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      clearTimeout(timeout);
-    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, []);
-
-  // Safely get window dimensions for particles
-  const width = typeof window !== "undefined" ? window.innerWidth : 1920;
-  const height = typeof window !== "undefined" ? window.innerHeight : 1080;
 
   return (
     <>
@@ -71,48 +43,14 @@ export default function CosmicBackground({ children }: CosmicBackgroundProps) {
           />
         </div>
 
-        {/* SPRING GLOW */}
-        <motion.div
-          className="pointer-events-none fixed"
-          animate={{ x: mousePos.x - 300, y: mousePos.y - 300 }}
-          transition={{ type: "spring", damping: 30, stiffness: 200 }}
-        >
-          <div
-            className="w-96 h-96 rounded-full blur-3xl opacity-60"
-            style={{
-              background:
-                "radial-gradient(circle, #ff006e 0%, #00ff88 40%, #006eff 80%, transparent 100%)",
-            }}
-          />
-        </motion.div>
-
-        {/* RAINBOW TRAIL */}
-        {trail.map((point, i) => (
-          <motion.div
-            key={point.id}
-            className="pointer-events-none fixed rounded-full blur-3xl"
-            initial={{ x: point.x - 200, y: point.y - 200, scale: 0.3, opacity: 0 }}
-            animate={{ scale: isMoving ? 1 : 0, opacity: isMoving ? 0.9 : 0 }}
-            transition={{ duration: 1.4, ease: "easeOut" }}
-            style={{
-              width: 400,
-              height: 400,
-              background: `radial-gradient(circle,
-                hsl(${(i * 18) % 360}, 100%, 65%) 0%,
-                hsl(${(i * 22) % 360}, 100%, 55%) 35%,
-                transparent 70%)`,
-            }}
-          />
-        ))}
-
-        {/* FLOATING PARTICLES */}
+        {/* FLOATING PARTICLES - Constant Ambient Movement */}
         {[...Array(40)].map((_, i) => (
           <motion.div
             key={i}
             className="absolute w-1 h-1 rounded-full"
             initial={{
-              x: Math.random() * width,
-              y: height + 20,
+              x: Math.random() * dimensions.width,
+              y: dimensions.height + 20
             }}
             animate={{ y: -100 }}
             transition={{
